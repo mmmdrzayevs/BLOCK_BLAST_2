@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Nova Bloklar — Qalaktik Pazl</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-1:#0a0e27;
+    --bg-2:#1a1147;
+    --bg-3:#241456;
+    --board-bg:#12163a;
+    --board-line: rgba(255,255,255,.05);
+    --cell-empty-1:#171c46;
+    --cell-empty-2:#1c2150;
+    --gold:#ffc145;
+    --gold-light:#ffe0a3;
+    --ink:#eef0ff;
+    --ink-dim:#9aa0c8;
+    --danger:#ff4d6d;
+    --ok:#2ee6a6;
+    --cell: 40px;
+    --radius: 10px;
+    font-family:'Inter',sans-serif;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{
+    margin:0; padding:0; height:100%;
+    background: radial-gradient(ellipse at 20% -10%, var(--bg-3), transparent 60%),
+                radial-gradient(ellipse at 100% 0%, #2a1a5e, transparent 55%),
+                linear-gradient(180deg, var(--bg-1), var(--bg-2) 60%, var(--bg-1));
+    color: var(--ink);
+    overflow-x:hidden;
+    user-select:none;
+    -webkit-user-select:none;
+    touch-action: pan-y;
+  }
+  .stars{
+    position:fixed; inset:0; pointer-events:none; z-index:0; overflow:hidden;
+  }
+  .star{
+    position:absolute; width:2px; height:2px; background:#fff; border-radius:50%;
+    opacity:.5; animation: twinkle 3s ease-in-out infinite;
+  }
+  @keyframes twinkle{ 0%,100%{opacity:.15; transform:scale(1);} 50%{opacity:.9; transform:scale(1.6);} }
+
+  .app{
+    position:relative; z-index:1;
+    max-width: 520px; margin: 0 auto;
+    min-height:100vh;
+    display:flex; flex-direction:column; align-items:center;
+    padding: 18px 14px 28px;
+  }
+
+  /* ---------- HEADER ---------- */
+  .topbar{
+    width:100%; display:flex; align-items:center; justify-content:space-between;
+    margin-bottom: 6px;
+  }
+  .brand{
+    display:flex; flex-direction:column; line-height:1.05;
+  }
+  .brand .name{
+    font-family:'Baloo 2', sans-serif; font-weight:800; font-size:26px;
+    background: linear-gradient(90deg, var(--gold-light), var(--gold) 55%, #ff9d4d);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    letter-spacing:.5px;
+  }
+  .brand .tag{
+    font-size:10px; letter-spacing:2.5px; color:var(--ink-dim); font-weight:600; margin-top:1px;
+  }
+  .icon-btn{
+    width:38px; height:38px; border-radius:12px; border:1px solid rgba(255,255,255,.08);
+    background: linear-gradient(145deg,#232a5c,#171b40);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; font-size:17px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 2px 6px rgba(0,0,0,.3);
+    transition: transform .12s ease;
+  }
+  .icon-btn:active{ transform: scale(.9); }
+  .icon-row{ display:flex; gap:8px; }
+
+  /* ---------- SCORE BAR ---------- */
+  .scorebar{
+    width:100%; display:flex; gap:10px; margin: 10px 0 8px;
+  }
+  .score-card{
+    flex:1; border-radius:14px; padding:10px 14px;
+    background: linear-gradient(145deg, #1c2154, #131735);
+    border: 1px solid rgba(255,255,255,.06);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 3px 10px rgba(0,0,0,.25);
+    position:relative; overflow:hidden;
+  }
+  .score-card .lbl{
+    font-size:10px; letter-spacing:1.6px; color:var(--ink-dim); font-weight:700; display:flex; align-items:center; gap:5px;
+  }
+  .score-card .val{
+    font-family:'Baloo 2', sans-serif; font-weight:800; font-size:26px; margin-top:2px;
+    color: var(--ink);
+  }
+  .score-card.best .val{ color: var(--gold); }
+  .score-card .shine{
+    position:absolute; top:0; left:-60%; width:40%; height:100%;
+    background: linear-gradient(100deg, transparent, rgba(255,255,255,.12), transparent);
+    transform: skewX(-20deg);
+  }
+
+  /* ---------- COMBO CRYSTAL ---------- */
+  .combo-wrap{
+    width:100%; height:10px; border-radius:6px; background: rgba(255,255,255,.05);
+    overflow:hidden; margin-bottom:14px; position:relative;
+    border:1px solid rgba(255,255,255,.06);
+  }
+  .combo-fill{
+    height:100%; width:0%; border-radius:6px;
+    background: linear-gradient(90deg, #4d9dff, #9b6bff 45%, #ff4d8d 80%, #ffc145);
+    box-shadow: 0 0 10px rgba(155,107,255,.7);
+    transition: width .35s cubic-bezier(.2,.9,.3,1.3), filter .3s;
+  }
+  .combo-fill.crack{ filter: brightness(.4) saturate(.3); }
+
+  /* ---------- BOARD ---------- */
+  .board-outer{
+    width:100%; aspect-ratio: 1/1; border-radius: 18px; padding: 10px;
+    background: linear-gradient(160deg, #1a2050, #0e1230);
+    box-shadow: inset 0 2px 0 rgba(255,255,255,.05), inset 0 -6px 16px rgba(0,0,0,.5), 0 10px 30px rgba(0,0,0,.45);
+    position:relative;
+  }
+  .board-outer.shake{ animation: shakeAnim .32s ease; }
+  @keyframes shakeAnim{
+    0%,100%{ transform:translate(0,0); }
+    20%{ transform:translate(-5px,2px) rotate(-.4deg); }
+    40%{ transform:translate(5px,-2px) rotate(.4deg); }
+    60%{ transform:translate(-4px,1px); }
+    80%{ transform:translate(4px,-1px); }
+  }
+  .board{
+    position:relative; width:100%; height:100%;
+    display:grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8,1fr);
+    gap: 3px; border-radius: 10px; overflow:visible;
+  }
+  .cell{
+    position:relative; border-radius: 6px;
+    background: var(--cell-empty-1);
+    box-shadow: inset 0 1px 2px rgba(0,0,0,.5), inset 0 -1px 0 rgba(255,255,255,.03);
+  }
+  .cell.alt{ background: var(--cell-empty-2); }
+  .cell.preview-ok::after, .cell.preview-bad::after{
+    content:''; position:absolute; inset:2px; border-radius:5px;
+    animation: pulseGlow .6s ease-in-out infinite;
+  }
+  .cell.preview-ok::after{ background: rgba(46,230,166,.35); box-shadow: 0 0 10px rgba(46,230,166,.6); }
+  .cell.preview-bad::after{ background: rgba(255,77,109,.32); box-shadow: 0 0 10px rgba(255,77,109,.55); }
+  @keyframes pulseGlow{ 0%,100%{ opacity:.6; } 50%{ opacity:1; } }
+
+  .cube{
+    position:absolute; inset:1px; border-radius: 6px;
+    background: linear-gradient(150deg, var(--c-light), var(--c-base) 55%, var(--c-dark));
+    box-shadow: inset 0 3px 0 rgba(255,255,255,.5), inset 0 -4px 3px rgba(0,0,0,.28), 0 2px 5px rgba(0,0,0,.3);
+  }
+  .cube::before{
+    content:''; position:absolute; top:2px; left:2px; right:35%; height:28%;
+    background: rgba(255,255,255,.35); border-radius: 4px; filter: blur(.4px);
+  }
+  .cube.placed{ animation: popIn .22s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes popIn{ 0%{ transform: scale(.35); opacity:.3; } 60%{ transform:scale(1.12);} 100%{ transform:scale(1); opacity:1; } }
+  .cube.clearing{ animation: clearAnim .38s ease forwards; z-index:5; }
+  @keyframes clearAnim{
+    0%{ transform:scale(1); filter:brightness(1); opacity:1; }
+    35%{ transform:scale(1.25); filter:brightness(2.2); opacity:1; }
+    100%{ transform:scale(.2) rotate(25deg); filter:brightness(3); opacity:0; }
+  }
+
+  .beam{
+    position:absolute; pointer-events:none; z-index:6; border-radius:6px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.9), transparent);
+    opacity:0; animation: beamSweep .5s ease forwards;
+  }
+  .beam.vert{ background: linear-gradient(180deg, transparent, rgba(255,255,255,.9), transparent); }
+  @keyframes beamSweep{ 0%{ opacity:0; } 25%{ opacity:1; } 100%{ opacity:0; } }
+
+  .particle{
+    position:fixed; z-index:60; border-radius:2px; pointer-events:none;
+    animation: partFly .7s cubic-bezier(.15,.7,.4,1) forwards;
+  }
+  @keyframes partFly{
+    0%{ transform: translate(0,0) rotate(0) scale(1); opacity:1; }
+    100%{ transform: var(--pf-end) rotate(var(--pf-rot)) scale(.3); opacity:0; }
+  }
+
+  .float-pop{
+    position:absolute; left:50%; top:40%; transform:translate(-50%,-50%);
+    font-family:'Baloo 2',sans-serif; font-weight:800; font-size:22px; color:var(--gold-light);
+    text-shadow: 0 2px 10px rgba(0,0,0,.5), 0 0 14px rgba(255,193,69,.6);
+    z-index:50; pointer-events:none; animation: popRise 1s ease forwards;
+    white-space:nowrap;
+  }
+  @keyframes popRise{
+    0%{ opacity:0; transform:translate(-50%,-30%) scale(.6); }
+    18%{ opacity:1; transform:translate(-50%,-60%) scale(1.15); }
+    30%{ transform:translate(-50%,-65%) scale(1); }
+    100%{ opacity:0; transform:translate(-50%,-130%) scale(1); }
+  }
+  .float-pop.combo{ font-size:28px; color:#ff9dc4; text-shadow:0 2px 12px rgba(0,0,0,.55), 0 0 18px rgba(255,77,141,.7); }
+
+  /* ---------- TRAY ---------- */
+  .tray{
+    width:100%; display:flex; justify-content:space-between; gap:10px;
+    margin-top: 20px; min-height: 96px;
+  }
+  .tray-slot{
+    flex:1; display:flex; align-items:center; justify-content:center;
+    border-radius:14px; background: rgba(255,255,255,.02);
+    border: 1px dashed rgba(255,255,255,.08);
+    min-height:96px; position:relative;
+    touch-action:none;
+  }
+  .tray-piece{
+    display:grid; cursor:grab; touch-action:none;
+  }
+  .tray-piece.dragging-source{ opacity:.25; }
+  .tray-piece .cube{ position:relative; inset:auto; width: var(--mini,24px); height:var(--mini,24px); margin:1.5px; }
+  .tray-piece .mgrid{ display:grid; }
+
+  .drag-ghost{
+    position:fixed; z-index:200; pointer-events:none; display:grid; opacity:.96;
+    filter: drop-shadow(0 10px 18px rgba(0,0,0,.5));
+  }
+
+  /* ---------- FOOTER ---------- */
+  .credit{
+    margin-top: 22px; text-align:center; font-size:12.5px; color: var(--ink-dim);
+    letter-spacing:.3px;
+  }
+  .credit b{
+    background: linear-gradient(90deg, var(--gold-light), var(--gold));
+    -webkit-background-clip:text; background-clip:text; color:transparent; font-weight:800;
+  }
+
+  /* ---------- OVERLAYS ---------- */
+  .overlay{
+    position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center;
+    background: radial-gradient(ellipse at 50% 20%, rgba(60,40,120,.55), rgba(6,8,24,.92));
+    backdrop-filter: blur(3px);
+    padding: 20px;
+  }
+  .panel{
+    width:100%; max-width:380px; text-align:center;
+    background: linear-gradient(160deg, #1c2258, #10122e);
+    border:1px solid rgba(255,255,255,.08); border-radius:22px;
+    padding: 30px 24px 26px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08);
+    animation: panelIn .4s cubic-bezier(.2,.9,.3,1.2);
+  }
+  @keyframes panelIn{ 0%{ opacity:0; transform: translateY(18px) scale(.94);} 100%{opacity:1; transform:translateY(0) scale(1);} }
+  .panel .glyph{ font-size:44px; margin-bottom:6px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.4)); animation: floaty 2.6s ease-in-out infinite; }
+  @keyframes floaty{ 0%,100%{ transform:translateY(0);} 50%{ transform:translateY(-8px);} }
+  .panel h1{
+    font-family:'Baloo 2',sans-serif; font-size:30px; margin: 4px 0 2px;
+    background: linear-gradient(90deg, var(--gold-light), var(--gold) 50%, #ff9d4d);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .panel .sub{ color:var(--ink-dim); font-size:13px; margin-bottom:18px; }
+  .rules{ text-align:left; font-size:13px; color:var(--ink-dim); line-height:1.85; margin: 0 0 22px; padding-left:2px; list-style:none; }
+  .rules li{ display:flex; gap:8px; align-items:flex-start; }
+  .rules li .b{ color: var(--gold); }
+  .big-btn{
+    width:100%; padding: 15px; border:none; border-radius:16px; cursor:pointer;
+    font-family:'Baloo 2',sans-serif; font-weight:700; font-size:18px; letter-spacing:.5px;
+    background: linear-gradient(145deg, #ffdf9e, var(--gold) 60%, #ff9d4d);
+    color:#2a1400; box-shadow: 0 8px 20px rgba(255,150,50,.35), inset 0 1px 0 rgba(255,255,255,.6);
+    transition: transform .12s ease;
+  }
+  .big-btn:active{ transform: scale(.96); }
+
+  .final-scores{ display:flex; gap:10px; margin-bottom:20px; }
+  .final-scores .fc{ flex:1; background: rgba(255,255,255,.04); border-radius:14px; padding:12px; }
+  .final-scores .fc .l{ font-size:10px; color:var(--ink-dim); letter-spacing:1.5px; font-weight:700;}
+  .final-scores .fc .v{ font-family:'Baloo 2',sans-serif; font-size:24px; font-weight:800; margin-top:2px;}
+  .new-best{ color: var(--ok); font-size:12.5px; font-weight:700; margin: -12px 0 16px; animation: pulseGlow 1s ease-in-out infinite; }
+
+  .hidden{ display:none !important; }
+
+  @media (max-width:360px){
+    .brand .name{ font-size:22px; }
+    .score-card .val{ font-size:21px; }
+  }
+
+  /* ---------- ICON BADGE ---------- */
+  .icon-btn{ position:relative; }
+  .icon-btn .badge{
+    position:absolute; top:-5px; right:-5px; min-width:16px; height:16px; padding:0 3px;
+    border-radius:8px; background: linear-gradient(145deg,#ff6b9d,#e63a72);
+    font-family:'Inter',sans-serif; font-size:9.5px; font-weight:800; color:#fff;
+    display:flex; align-items:center; justify-content:center;
+    box-shadow: 0 2px 5px rgba(0,0,0,.4); border:1.5px solid #0e1230;
+  }
+  .icon-btn.disabled{ opacity:.32; pointer-events:none; }
+  .icon-btn.on-glow{ box-shadow: 0 0 0 2px rgba(255,193,69,.6), inset 0 1px 0 rgba(255,255,255,.08), 0 2px 6px rgba(0,0,0,.3); }
+
+  /* ---------- LEVEL BADGE ---------- */
+  .level-badge{
+    display:inline-block; margin-left:2px; padding:1px 6px; border-radius:8px;
+    background: rgba(255,193,69,.14); color:var(--gold); font-size:9px; letter-spacing:1px;
+  }
+
+  /* ---------- BOOSTERS ---------- */
+  .booster-row{
+    width:100%; display:flex; gap:8px; margin-bottom:14px;
+  }
+  .booster-btn{
+    flex:1; display:flex; flex-direction:column; align-items:center; gap:2px;
+    padding:8px 4px 7px; border-radius:13px; cursor:pointer; position:relative;
+    background: linear-gradient(145deg, #1c2154, #131735);
+    border:1px solid rgba(255,255,255,.07);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 2px 8px rgba(0,0,0,.25);
+    color: var(--ink); font-family:'Inter',sans-serif; transition: transform .12s ease, box-shadow .2s ease;
+  }
+  .booster-btn:active{ transform: scale(.94); }
+  .booster-btn .b-icon{ font-size:19px; line-height:1; }
+  .booster-btn .b-label{ font-size:9.5px; color:var(--ink-dim); font-weight:600; letter-spacing:.3px; }
+  .booster-btn .b-count{
+    position:absolute; top:-6px; right:-6px; min-width:18px; height:18px; padding:0 4px;
+    border-radius:9px; background: linear-gradient(145deg,#3a4180,#232a5c); border:1.5px solid #0e1230;
+    font-size:10px; font-weight:800; display:flex; align-items:center; justify-content:center;
+    box-shadow:0 2px 5px rgba(0,0,0,.35);
+  }
+  .booster-btn.disabled{ opacity:.35; pointer-events:none; }
+  .booster-btn.active{
+    background: linear-gradient(145deg, #2c2560, #1a1440);
+    box-shadow: 0 0 0 2px var(--gold), 0 0 14px rgba(255,193,69,.5), inset 0 1px 0 rgba(255,255,255,.1);
+  }
+  .booster-btn.active .b-icon{ animation: floaty 1s ease-in-out infinite; }
+
+  .board-outer.targeting{ cursor: crosshair; }
+  .board-outer.targeting .board{ cursor: crosshair; }
+
+  /* ---------- HINT + DANGER ---------- */
+  .cell.hint-glow::after{
+    content:''; position:absolute; inset:1px; border-radius:6px; z-index:4;
+    background: rgba(255,193,69,.4); box-shadow: 0 0 14px rgba(255,193,69,.85);
+    animation: pulseGlow .45s ease-in-out infinite;
+  }
+  .board-outer.danger{ animation: dangerPulse 1.1s ease-in-out infinite; }
+  @keyframes dangerPulse{
+    0%,100%{ box-shadow: inset 0 2px 0 rgba(255,255,255,.05), inset 0 -6px 16px rgba(0,0,0,.5), 0 10px 30px rgba(0,0,0,.45), 0 0 0 rgba(255,77,109,0); }
+    50%{ box-shadow: inset 0 2px 0 rgba(255,255,255,.05), inset 0 -6px 16px rgba(0,0,0,.5), 0 10px 30px rgba(0,0,0,.45), 0 0 22px 3px rgba(255,77,109,.55); }
+  }
+
+  /* ---------- MENU / SETTINGS OVERLAY ---------- */
+  .stat-grid{ margin-bottom:18px; }
+  .stat-row{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:9px 2px; font-size:13px; color: var(--ink-dim);
+    border-bottom: 1px solid rgba(255,255,255,.06);
+  }
+  .stat-row b{ color: var(--ink); font-family:'Baloo 2',sans-serif; font-size:15px; }
+  .toggle-row{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:9px 2px; font-size:13.5px; color: var(--ink);
+  }
+  .switch{ position:relative; display:inline-block; width:42px; height:24px; flex-shrink:0; }
+  .switch input{ opacity:0; width:0; height:0; }
+  .switch .slider{
+    position:absolute; cursor:pointer; inset:0; border-radius:24px;
+    background: rgba(255,255,255,.12); transition:.2s;
+  }
+  .switch .slider::before{
+    content:''; position:absolute; height:18px; width:18px; left:3px; top:3px; border-radius:50%;
+    background: #fff; transition:.2s; box-shadow:0 2px 4px rgba(0,0,0,.3);
+  }
+  .switch input:checked + .slider{ background: linear-gradient(145deg,var(--gold-light),var(--gold)); }
+  .switch input:checked + .slider::before{ transform: translateX(18px); }
+
+  .ghost-btn{
+    background: rgba(255,77,109,.1); color: var(--danger);
+    box-shadow: inset 0 0 0 1.5px rgba(255,77,109,.4); font-size:13px; padding:12px;
+  }
+  .ghost-btn.confirming{
+    background: linear-gradient(145deg,#ff7d94,var(--danger)); color:#fff;
+    box-shadow: 0 8px 20px rgba(255,77,109,.35);
+  }
+
+  .final-scores.secondary .fc .v{ font-size:19px; }
+</style>
+</head>
+<body>
+
+<div class="stars" id="stars"></div>
+
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <span class="name">NOVA BLOKLAR</span>
+      <span class="tag">QALAKTİK PAZL</span>
+    </div>
+    <div class="icon-row">
+      <div class="icon-btn" id="hintBtn" title="İpucu">🔍<span class="badge" id="hintBadge">2</span></div>
+      <div class="icon-btn" id="soundBtn" title="Səs">🔊</div>
+      <div class="icon-btn" id="menuBtn" title="Menyu">☰</div>
+      <div class="icon-btn" id="restartBtn" title="Yenidən başla">⟳</div>
+    </div>
+  </div>
+
+  <div class="scorebar">
+    <div class="score-card">
+      <div class="lbl">👑 XAL <span class="level-badge" id="levelBadge">SƏV. 1</span></div>
+      <div class="val" id="scoreVal">0</div>
+      <div class="shine"></div>
+    </div>
+    <div class="score-card best">
+      <div class="lbl">⭐ REKORD</div>
+      <div class="val" id="bestVal">0</div>
+      <div class="shine"></div>
+    </div>
+  </div>
+
+  <div class="combo-wrap"><div class="combo-fill" id="comboFill"></div></div>
+
+  <div class="booster-row" id="boosterRow">
+    <button class="booster-btn" id="hammerBtn" data-type="hammer" title="Bir bloku yox et">
+      <span class="b-icon">🔨</span><span class="b-label">ÇƏKİC</span><span class="b-count" id="hammerCount">2</span>
+    </button>
+    <button class="booster-btn" id="bombBtn" data-type="bomb" title="3x3 sahəni partlat">
+      <span class="b-icon">💣</span><span class="b-label">BOMBA</span><span class="b-count" id="bombCount">2</span>
+    </button>
+    <button class="booster-btn" id="shuffleBtn" data-type="shuffle" title="Yeni bloklar al">
+      <span class="b-icon">🔀</span><span class="b-label">DƏYİŞ</span><span class="b-count" id="shuffleCount">2</span>
+    </button>
+  </div>
+
+  <div class="board-outer" id="boardOuter">
+    <div class="board" id="board"></div>
+  </div>
+
+  <div class="tray" id="tray">
+    <div class="tray-slot" data-slot="0"></div>
+    <div class="tray-slot" data-slot="1"></div>
+    <div class="tray-slot" data-slot="2"></div>
+  </div>
+
+  <div class="credit">Yaradıcı: <b>Said Mammadrzayev 😎</b></div>
+</div>
+
+<!-- START OVERLAY -->
+<div class="overlay" id="startOverlay">
+  <div class="panel">
+    <div class="glyph">🪐</div>
+    <h1>NOVA BLOKLAR</h1>
+    <div class="sub">Qalaktik blok pazlı — orijinal janrın ən mükəmməl versiyası</div>
+    <ul class="rules">
+      <li><span class="b">◆</span> Aşağıdakı blokları lövhəyə sürüşdür</li>
+      <li><span class="b">◆</span> Cərgəni və ya sütunu tam doldur, təmizlə</li>
+      <li><span class="b">◆</span> Ardıcıl təmizləmələr KOMBO xalını artırır</li>
+      <li><span class="b">◆</span> 🔨 Çəkic, 💣 Bomba, 🔀 Dəyiş — gücləndiricilərdən istifadə et</li>
+      <li><span class="b">◆</span> 🔍 İpucu düyməsi çətin anda köməyinə çatır</li>
+      <li><span class="b">◆</span> Lövhəni tamam boşalt — MÜKƏMMƏL TƏMİZLİK bonusu qazan</li>
+      <li><span class="b">◆</span> Heç bir blok yerləşmirsə — oyun bitir</li>
+    </ul>
+    <button class="big-btn" id="startBtn">OYUNA BAŞLA</button>
+  </div>
+</div>
+
+<!-- GAME OVER OVERLAY -->
+<div class="overlay hidden" id="overOverlay">
+  <div class="panel">
+    <div class="glyph">💥</div>
+    <h1>OYUN BİTDİ</h1>
+    <div class="sub" id="overSub">Yer qalmadı, blok yerləşmədi</div>
+    <div class="new-best hidden" id="newBestTag">✨ YENİ REKORD! ✨</div>
+    <div class="final-scores">
+      <div class="fc"><div class="l">SON XAL</div><div class="v" id="finalScore">0</div></div>
+      <div class="fc"><div class="l">REKORD</div><div class="v" id="finalBest">0</div></div>
+    </div>
+    <div class="final-scores secondary" style="margin-bottom:22px;">
+      <div class="fc"><div class="l">XƏTLƏR</div><div class="v" id="finalLines">0</div></div>
+      <div class="fc"><div class="l">MAKS KOMBO</div><div class="v" id="finalCombo">0</div></div>
+    </div>
+    <button class="big-btn" id="restartBtn2">YENİDƏN BAŞLA</button>
+  </div>
+</div>
+
+<!-- MENU / SETTINGS OVERLAY -->
+<div class="overlay hidden" id="menuOverlay">
+  <div class="panel">
+    <div class="glyph">⚙️</div>
+    <h1>MENYU</h1>
+    <div class="sub">Statistika və tənzimləmələr</div>
+    <div class="stat-grid">
+      <div class="stat-row"><span>Oynanmış oyunlar</span><b id="statGames">0</b></div>
+      <div class="stat-row"><span>Ümumi toplanan xal</span><b id="statTotalScore">0</b></div>
+      <div class="stat-row"><span>Ən yüksək kombo</span><b id="statBestCombo">0</b></div>
+    </div>
+    <div class="toggle-row">
+      <span>🔊 Səs effektləri</span>
+      <label class="switch"><input type="checkbox" id="soundToggle" checked><span class="slider"></span></label>
+    </div>
+    <div class="toggle-row" style="margin-bottom:20px;">
+      <span>📳 Titrəyiş</span>
+      <label class="switch"><input type="checkbox" id="vibToggle" checked><span class="slider"></span></label>
+    </div>
+    <button class="big-btn ghost-btn" id="resetProgressBtn">İRƏLİLƏYİŞİ SIFIRLA</button>
+    <button class="big-btn" id="closeMenuBtn" style="margin-top:10px;">BAĞLA</button>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+const SIZE = 8;
+
+/* ============ PALETTE ============ */
+const PALETTE = [
+  {base:'#9B6BFF', light:'#cdb4ff', dark:'#6a3fd9'},
+  {base:'#FF6B6B', light:'#ffb0b0', dark:'#d63f3f'},
+  {base:'#FFC145', light:'#ffe0a3', dark:'#e69b12'},
+  {base:'#2EE6A6', light:'#a3ffe1', dark:'#12b385'},
+  {base:'#4D9DFF', light:'#a9cfff', dark:'#1f6fd6'},
+  {base:'#FF4D8D', light:'#ffa9c8', dark:'#d1215f'},
+  {base:'#FFA84D', light:'#ffd3a3', dark:'#d97f1f'},
+  {base:'#3ADBC4', light:'#a0f2e7', dark:'#199f8c'},
+];
+
+/* ============ SHAPES ============ */
+function norm(cells){
+  const minR = Math.min(...cells.map(p=>p[0]));
+  const minC = Math.min(...cells.map(p=>p[1]));
+  return cells.map(([r,c])=>[r-minR,c-minC]);
+}
+const RAW_SHAPES = [
+  [[0,0]],
+  [[0,0],[0,1]],
+  [[0,0],[1,0]],
+  [[0,0],[0,1],[0,2]],
+  [[0,0],[1,0],[2,0]],
+  [[0,0],[1,0],[1,1]],
+  [[0,0],[0,1],[1,0]],
+  [[0,0],[0,1],[1,1]],
+  [[0,1],[1,0],[1,1]],
+  [[0,0],[0,1],[1,0],[1,1]],
+  [[0,0],[0,1],[0,2],[0,3]],
+  [[0,0],[1,0],[2,0],[3,0]],
+  [[0,0],[1,0],[2,0],[2,1]],
+  [[0,0],[0,1],[0,2],[1,0]],
+  [[0,0],[0,1],[1,1],[2,1]],
+  [[1,0],[1,1],[1,2],[0,2]],
+  [[0,1],[1,1],[2,1],[2,0]],
+  [[0,0],[1,0],[1,1],[1,2]],
+  [[0,0],[0,1],[1,0],[2,0]],
+  [[0,0],[0,1],[0,2],[1,2]],
+  [[0,0],[0,1],[0,2],[1,1]],
+  [[0,0],[1,0],[2,0],[1,1]],
+  [[1,0],[1,1],[1,2],[0,1]],
+  [[0,1],[1,0],[1,1],[2,1]],
+  [[0,1],[0,2],[1,0],[1,1]],
+  [[0,0],[1,0],[1,1],[2,1]],
+  [[0,0],[0,1],[1,1],[1,2]],
+  [[0,1],[1,0],[1,1],[2,0]],
+  [[0,0],[0,1],[0,2],[1,0],[1,1],[1,2],[2,0],[2,1],[2,2]],
+  [[0,1],[1,0],[1,1],[1,2],[2,1]],
+  [[0,0],[0,1],[0,2],[0,3],[0,4]],
+  [[0,0],[1,0],[2,0],[3,0],[4,0]],
+  [[0,0],[0,1],[1,0],[1,1],[2,0]],
+  [[0,0],[0,1],[1,1],[2,0],[2,1]],
+].map(norm);
+
+function randPiece(){
+  const shape = RAW_SHAPES[Math.floor(Math.random()*RAW_SHAPES.length)];
+  const color = PALETTE[Math.floor(Math.random()*PALETTE.length)];
+  return {shape, color, id: Math.random().toString(36).slice(2)};
+}
+
+/* ============ CORE LOGIC (tested) ============ */
+function createEmptyBoard(){ return Array.from({length:SIZE},()=>Array(SIZE).fill(null)); }
+function canPlace(board, shape, r, c){
+  for(const [dr,dc] of shape){
+    const rr=r+dr, cc=c+dc;
+    if(rr<0||rr>=SIZE||cc<0||cc>=SIZE) return false;
+    if(board[rr][cc]) return false;
+  }
+  return true;
+}
+function placePieceOnBoard(board, shape, r, c, color){
+  for(const [dr,dc] of shape){ board[r+dr][c+dc] = color; }
+}
+function findFullLines(board){
+  const rows=[], cols=[];
+  for(let r=0;r<SIZE;r++){ if(board[r].every(x=>x)) rows.push(r); }
+  for(let c=0;c<SIZE;c++){ let full=true; for(let r=0;r<SIZE;r++){ if(!board[r][c]){full=false;break;} } if(full) cols.push(c); }
+  return {rows, cols};
+}
+function hasAnyValidMove(board, pieces){
+  for(const p of pieces){
+    if(!p) continue;
+    for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++) if(canPlace(board,p.shape,r,c)) return true;
+  }
+  return false;
+}
+function findHint(board, pieces){
+  for(let si=0; si<pieces.length; si++){
+    const p = pieces[si];
+    if(!p) continue;
+    for(let r=0;r<SIZE;r++){
+      for(let c=0;c<SIZE;c++){
+        if(canPlace(board, p.shape, r, c)) return {slotIndex:si, r, c};
+      }
+    }
+  }
+  return null;
+}
+function isBoardEmpty(board){
+  return board.every(row=>row.every(cell=>!cell));
+}
+function computeBombCells(r,c){
+  const cells=[];
+  for(let dr=-1;dr<=1;dr++){
+    for(let dc=-1;dc<=1;dc++){
+      const rr=r+dr, cc=c+dc;
+      if(rr>=0&&rr<SIZE&&cc>=0&&cc<SIZE) cells.push([rr,cc]);
+    }
+  }
+  return cells;
+}
+function computeLevel(s){ return Math.floor(s/500)+1; }
+function boardFillRatio(board){
+  let filled=0;
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++) if(board[r][c]) filled++;
+  return filled/(SIZE*SIZE);
+}
+function updateDangerState(){
+  boardOuter.classList.toggle('danger', boardFillRatio(board) > 0.75);
+}
+
+/* ============ STATE ============ */
+let board = createEmptyBoard();
+let tray = [null,null,null];
+let score = 0, best = 0, bestAtStart = 0, combo = 0, soundOn = true, gameActive = false;
+let cellPx = 40;
+let hammerCount = 2, bombCount = 2, shuffleCount = 2, hintCount = 2;
+let activeBooster = null; // null | 'hammer' | 'bomb'
+let vibrationOn = true;
+let currentLevel = 1;
+let linesClearedThisGame = 0, maxComboThisGame = 0;
+let statsGames = 0, statsTotalScore = 0, statsBestCombo = 0;
+const BOOSTER_START = 2;
+
+/* ============ DOM ============ */
+const boardEl = document.getElementById('board');
+const boardOuter = document.getElementById('boardOuter');
+const trayEl = document.getElementById('tray');
+const scoreValEl = document.getElementById('scoreVal');
+const bestValEl = document.getElementById('bestVal');
+const comboFillEl = document.getElementById('comboFill');
+const startOverlay = document.getElementById('startOverlay');
+const overOverlay = document.getElementById('overOverlay');
+const menuOverlay = document.getElementById('menuOverlay');
+const soundBtn = document.getElementById('soundBtn');
+const hintBtn = document.getElementById('hintBtn');
+const hintBadge = document.getElementById('hintBadge');
+const menuBtn = document.getElementById('menuBtn');
+const levelBadge = document.getElementById('levelBadge');
+const hammerBtn = document.getElementById('hammerBtn');
+const bombBtn = document.getElementById('bombBtn');
+const shuffleBtn = document.getElementById('shuffleBtn');
+const hammerCountEl = document.getElementById('hammerCount');
+const bombCountEl = document.getElementById('bombCount');
+const shuffleCountEl = document.getElementById('shuffleCount');
+
+/* ============ STARFIELD ============ */
+(function initStars(){
+  const wrap = document.getElementById('stars');
+  const frag = document.createDocumentFragment();
+  for(let i=0;i<70;i++){
+    const s = document.createElement('div');
+    s.className='star';
+    s.style.left = Math.random()*100+'%';
+    s.style.top = Math.random()*100+'%';
+    s.style.animationDelay = (Math.random()*3)+'s';
+    s.style.animationDuration = (2+Math.random()*3)+'s';
+    frag.appendChild(s);
+  }
+  wrap.appendChild(frag);
+})();
+
+/* ============ PERSISTENCE ============ */
+async function loadBest(){
+  try{
+    const res = await window.storage.get('novaBlocksBest', false);
+    if(res && res.value){ best = parseInt(res.value,10)||0; }
+  }catch(e){ best = 0; }
+  bestValEl.textContent = best;
+}
+async function saveBest(){
+  try{ await window.storage.set('novaBlocksBest', String(best), false); }catch(e){ /* ignore */ }
+}
+async function loadSettings(){
+  try{
+    const res = await window.storage.get('novaBlocksSettings', false);
+    if(res && res.value){
+      const s = JSON.parse(res.value);
+      soundOn = s.sound !== false;
+      vibrationOn = s.vibration !== false;
+    }
+  }catch(e){ /* defaults stay */ }
+  soundBtn.textContent = soundOn ? '🔊' : '🔇';
+  document.getElementById('soundToggle').checked = soundOn;
+  document.getElementById('vibToggle').checked = vibrationOn;
+}
+async function saveSettings(){
+  try{ await window.storage.set('novaBlocksSettings', JSON.stringify({sound:soundOn, vibration:vibrationOn}), false); }catch(e){ /* ignore */ }
+}
+async function loadStats(){
+  try{
+    const res = await window.storage.get('novaBlocksStats', false);
+    if(res && res.value){
+      const s = JSON.parse(res.value);
+      statsGames = s.games||0; statsTotalScore = s.totalScore||0; statsBestCombo = s.bestCombo||0;
+    }
+  }catch(e){ /* defaults stay */ }
+}
+async function saveStats(){
+  try{ await window.storage.set('novaBlocksStats', JSON.stringify({games:statsGames, totalScore:statsTotalScore, bestCombo:statsBestCombo}), false); }catch(e){ /* ignore */ }
+}
+function vibrate(pattern){
+  if(!vibrationOn) return;
+  try{ if(navigator.vibrate) navigator.vibrate(pattern); }catch(e){ /* ignore */ }
+}
+
+/* ============ SOUND (WebAudio) ============ */
+let actx = null;
+function ac(){ if(!actx){ try{ actx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } return actx; }
+function beep(freq, dur, type, vol, delay){
+  if(!soundOn) return;
+  const ctx = ac(); if(!ctx) return;
+  const t0 = ctx.currentTime + (delay||0);
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type||'sine';
+  osc.frequency.setValueAtTime(freq, t0);
+  gain.gain.setValueAtTime(0, t0);
+  gain.gain.linearRampToValueAtTime(vol||.15, t0+.01);
+  gain.gain.exponentialRampToValueAtTime(.001, t0+dur);
+  osc.connect(gain); gain.connect(ctx.destination);
+  osc.start(t0); osc.stop(t0+dur+.02);
+}
+function sfxPlace(){ beep(340,.09,'triangle',.12); }
+function sfxInvalid(){ beep(140,.12,'sawtooth',.08); }
+function sfxClear(n){ for(let i=0;i<Math.min(n,4);i++) beep(520+i*140,.16,'sine',.14,i*.05); }
+function sfxCombo(n){ beep(660,.12,'square',.08); beep(880,.14,'square',.09,.06); }
+function sfxOver(){ beep(220,.3,'sawtooth',.12); beep(160,.4,'sawtooth',.1,.15); }
+function sfxHammer(){ beep(180,.1,'square',.16); beep(90,.14,'square',.12,.04); }
+function sfxBomb(){ beep(120,.22,'sawtooth',.18); beep(70,.28,'sawtooth',.14,.06); }
+function sfxShuffle(){ beep(420,.08,'triangle',.1); beep(560,.08,'triangle',.1,.05); beep(700,.1,'triangle',.11,.1); }
+function sfxHint(){ beep(760,.1,'sine',.1); beep(980,.12,'sine',.1,.07); }
+function sfxPerfect(){ [660,880,1100,1320].forEach((f,i)=>beep(f,.22,'sine',.15,i*.08)); }
+function sfxLevel(){ beep(520,.1,'triangle',.13); beep(780,.12,'triangle',.13,.08); beep(1040,.16,'triangle',.14,.16); }
+
+/* ============ RENDER: BOARD ============ */
+function buildBoardCells(){
+  boardEl.innerHTML='';
+  for(let r=0;r<SIZE;r++){
+    for(let c=0;c<SIZE;c++){
+      const cell = document.createElement('div');
+      cell.className = 'cell' + (((r+c)%2===1)?' alt':'');
+      cell.dataset.r=r; cell.dataset.c=c;
+      boardEl.appendChild(cell);
+    }
+  }
+}
+function cellEl(r,c){ return boardEl.children[r*SIZE+c]; }
+
+function renderBoard(animateNew){
+  for(let r=0;r<SIZE;r++){
+    for(let c=0;c<SIZE;c++){
+      const el = cellEl(r,c);
+      const existingCube = el.querySelector('.cube');
+      const color = board[r][c];
+      if(color){
+        if(!existingCube){
+          const cube = document.createElement('div');
+          cube.className='cube' + (animateNew?' placed':'');
+          cube.style.setProperty('--c-base', color.base);
+          cube.style.setProperty('--c-light', color.light);
+          cube.style.setProperty('--c-dark', color.dark);
+          el.appendChild(cube);
+        }
+      } else if(existingCube){
+        existingCube.remove();
+      }
+    }
+  }
+}
+
+/* ============ RENDER: TRAY ============ */
+function renderTray(){
+  const slots = trayEl.querySelectorAll('.tray-slot');
+  slots.forEach((slotEl, i)=>{
+    slotEl.innerHTML='';
+    const piece = tray[i];
+    if(!piece) return;
+    const rows = Math.max(...piece.shape.map(p=>p[0]))+1;
+    const cols = Math.max(...piece.shape.map(p=>p[1]))+1;
+    const mini = Math.max(12, Math.min(24, Math.floor(84/Math.max(rows,cols))));
+    const wrap = document.createElement('div');
+    wrap.className='tray-piece';
+    wrap.dataset.slot = i;
+    wrap.style.setProperty('--mini', mini+'px');
+    wrap.style.gridTemplateColumns = `repeat(${cols}, ${mini+3}px)`;
+    wrap.style.gridTemplateRows = `repeat(${rows}, ${mini+3}px)`;
+    for(let r=0;r<rows;r++){
+      for(let c=0;c<cols;c++){
+        const has = piece.shape.some(([pr,pc])=>pr===r&&pc===c);
+        const cellWrap = document.createElement('div');
+        if(has){
+          const cube = document.createElement('div');
+          cube.className='cube';
+          cube.style.setProperty('--c-base', piece.color.base);
+          cube.style.setProperty('--c-light', piece.color.light);
+          cube.style.setProperty('--c-dark', piece.color.dark);
+          cellWrap.appendChild(cube);
+        }
+        wrap.appendChild(cellWrap);
+      }
+    }
+    slotEl.appendChild(wrap);
+  });
+}
+
+/* ============ SCORE DISPLAY ============ */
+function animateNumber(el, from, to, dur){
+  const t0 = performance.now();
+  function step(t){
+    const p = Math.min(1, (t-t0)/dur);
+    const eased = 1-Math.pow(1-p,3);
+    el.textContent = Math.round(from + (to-from)*eased);
+    if(p<1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+function setScore(newScore){
+  const old = score;
+  score = newScore;
+  animateNumber(scoreValEl, old, score, 380);
+  if(score>best){
+    const oldBest = best;
+    best = score;
+    animateNumber(bestValEl, oldBest, best, 380);
+  }
+}
+
+/* ============ FLOATING POPUPS ============ */
+function floatPop(text, comboStyle){
+  const pop = document.createElement('div');
+  pop.className = 'float-pop' + (comboStyle?' combo':'');
+  pop.textContent = text;
+  pop.style.top = (35 + Math.random()*10)+'%';
+  boardOuter.appendChild(pop);
+  pop.addEventListener('animationend', ()=>pop.remove());
+}
+
+/* ============ PARTICLES ============ */
+function burstParticles(x, y, color, count){
+  for(let i=0;i<count;i++){
+    const p = document.createElement('div');
+    p.className='particle';
+    const size = 4+Math.random()*5;
+    p.style.width = size+'px';
+    p.style.height = size+'px';
+    p.style.left = x+'px';
+    p.style.top = y+'px';
+    p.style.background = Math.random()>.5 ? color.base : color.light;
+    const ang = Math.random()*Math.PI*2;
+    const dist = 40+Math.random()*70;
+    const ex = Math.cos(ang)*dist, ey = Math.sin(ang)*dist - 20;
+    p.style.setProperty('--pf-end', `translate(${ex}px, ${ey}px)`);
+    p.style.setProperty('--pf-rot', (Math.random()*400-200)+'deg');
+    document.body.appendChild(p);
+    p.addEventListener('animationend', ()=>p.remove());
+  }
+}
+
+function beamAt(type, index){
+  const beam = document.createElement('div');
+  beam.className = 'beam' + (type==='col' ? ' vert' : '');
+  const outerRect = boardOuter.getBoundingClientRect();
+  const padding = 10;
+  const inner = outerRect.width - padding*2;
+  const gap = 3;
+  const cSize = (inner - gap*(SIZE-1))/SIZE;
+  if(type==='row'){
+    beam.style.left = padding+'px';
+    beam.style.top = (padding + index*(cSize+gap))+'px';
+    beam.style.width = inner+'px';
+    beam.style.height = cSize+'px';
+  } else {
+    beam.style.top = padding+'px';
+    beam.style.left = (padding + index*(cSize+gap))+'px';
+    beam.style.height = inner+'px';
+    beam.style.width = cSize+'px';
+  }
+  boardOuter.appendChild(beam);
+  beam.addEventListener('animationend', ()=>beam.remove());
+}
+
+/* ============ COMBO METER ============ */
+function updateComboMeter(broke){
+  const pct = Math.min(combo,8)/8*100;
+  comboFillEl.style.width = pct+'%';
+  if(broke){
+    comboFillEl.classList.add('crack');
+    setTimeout(()=>comboFillEl.classList.remove('crack'), 260);
+  }
+}
+
+/* ============ BOOSTERS ============ */
+function updateBoosterUI(){
+  hammerCountEl.textContent = hammerCount;
+  bombCountEl.textContent = bombCount;
+  shuffleCountEl.textContent = shuffleCount;
+  hammerBtn.classList.toggle('disabled', hammerCount<=0);
+  bombBtn.classList.toggle('disabled', bombCount<=0);
+  shuffleBtn.classList.toggle('disabled', shuffleCount<=0);
+  hammerBtn.classList.toggle('active', activeBooster==='hammer');
+  bombBtn.classList.toggle('active', activeBooster==='bomb');
+  boardOuter.classList.toggle('targeting', !!activeBooster);
+  hintBadge.textContent = hintCount;
+  hintBtn.classList.toggle('disabled', hintCount<=0);
+}
+
+function destroyCell(r,c, big){
+  const color = board[r][c];
+  if(!color) return false;
+  board[r][c] = null;
+  const el = cellEl(r,c);
+  const cube = el.querySelector('.cube');
+  if(cube){
+    const rect = cube.getBoundingClientRect();
+    burstParticles(rect.left+rect.width/2, rect.top+rect.height/2, color, big?9:6);
+    cube.remove();
+  }
+  return true;
+}
+
+function onBoosterClick(type){
+  if(!gameActive || drag) return;
+  if(type==='shuffle'){
+    if(shuffleCount<=0) return;
+    shuffleCount -= 1;
+    sfxShuffle();
+    vibrate(20);
+    generateBatch();
+    updateBoosterUI();
+    return;
+  }
+  const count = type==='hammer' ? hammerCount : bombCount;
+  if(count<=0) return;
+  activeBooster = (activeBooster===type) ? null : type;
+  updateBoosterUI();
+}
+
+function onBoardTap(e){
+  if(!activeBooster || !gameActive) return;
+  const cellTarget = e.target.closest('.cell');
+  if(!cellTarget) return;
+  const r = parseInt(cellTarget.dataset.r,10), c = parseInt(cellTarget.dataset.c,10);
+
+  if(activeBooster==='hammer'){
+    if(destroyCell(r,c,false)){
+      hammerCount -= 1;
+      sfxHammer();
+      vibrate(25);
+    }
+    activeBooster = null;
+  } else if(activeBooster==='bomb'){
+    const cells = computeBombCells(r,c);
+    let any = false;
+    cells.forEach(([rr,cc])=>{ if(destroyCell(rr,cc,true)) any = true; });
+    if(any){
+      bombCount -= 1;
+      sfxBomb();
+      vibrate([30,20,30]);
+      boardOuter.classList.add('shake');
+      setTimeout(()=>boardOuter.classList.remove('shake'), 320);
+    }
+    activeBooster = null;
+  }
+  updateDangerState();
+  updateBoosterUI();
+}
+boardEl.addEventListener('click', onBoardTap);
+hammerBtn.addEventListener('click', ()=>onBoosterClick('hammer'));
+bombBtn.addEventListener('click', ()=>onBoosterClick('bomb'));
+shuffleBtn.addEventListener('click', ()=>onBoosterClick('shuffle'));
+
+/* ============ HINT ============ */
+function showHint(){
+  if(!gameActive || hintCount<=0 || drag) return;
+  const hint = findHint(board, tray);
+  if(!hint) return;
+  hintCount -= 1;
+  updateBoosterUI();
+  sfxHint();
+  vibrate(15);
+  const piece = tray[hint.slotIndex];
+  const glowCells = [];
+  piece.shape.forEach(([dr,dc])=>{
+    const rr=hint.r+dr, cc=hint.c+dc;
+    const el = cellEl(rr,cc);
+    el.classList.add('hint-glow');
+    glowCells.push(el);
+  });
+  const slotEl = trayEl.querySelector(`.tray-piece[data-slot="${hint.slotIndex}"]`);
+  if(slotEl) slotEl.style.animation = 'floaty .5s ease-in-out 3';
+  setTimeout(()=>{
+    glowCells.forEach(el=>el.classList.remove('hint-glow'));
+    if(slotEl) slotEl.style.animation = '';
+  }, 1500);
+}
+hintBtn.addEventListener('click', showHint);
+
+/* ============ PIECE GENERATION ============ */
+function generateBatch(){
+  let attempt = 0, batch;
+  do{
+    batch = [randPiece(), randPiece(), randPiece()];
+    attempt++;
+  } while(attempt < 24 && !hasAnyValidMove(board, batch));
+  tray = batch;
+  renderTray();
+}
+
+/* ============ PLACEMENT FLOW ============ */
+function commitPlacement(slotIndex, r, c){
+  const piece = tray[slotIndex];
+  if(!piece) return;
+  placePieceOnBoard(board, piece.shape, r, c, piece.color);
+  tray[slotIndex] = null;
+  renderTray();
+  renderBoard(true);
+  sfxPlace();
+  vibrate(10);
+
+  const placePts = piece.shape.length * 2;
+  let newScore = score + placePts;
+
+  const {rows, cols} = findFullLines(board);
+  const totalLines = rows.length + cols.length;
+
+  updateDangerState();
+
+  if(totalLines>0){
+    combo += 1;
+    linesClearedThisGame += totalLines;
+    maxComboThisGame = Math.max(maxComboThisGame, combo);
+    const comboMult = combo;
+    const lineScore = totalLines * 60 * comboMult + (totalLines>=2 ? (totalLines-1)*40 : 0);
+    newScore += lineScore;
+    updateComboMeter(false);
+
+    rows.forEach(r2=>beamAt('row', r2));
+    cols.forEach(c2=>beamAt('col', c2));
+
+    const cellsToClear = [];
+    rows.forEach(r2=>{ for(let cc=0;cc<SIZE;cc++) cellsToClear.push([r2,cc]); });
+    cols.forEach(c2=>{ for(let rr=0;rr<SIZE;rr++) if(!rows.includes(rr)) cellsToClear.push([rr,c2]); });
+
+    cellsToClear.forEach(([rr,cc])=>{
+      const el = cellEl(rr,cc);
+      const cube = el.querySelector('.cube');
+      if(cube){
+        const color = board[rr][cc];
+        cube.classList.add('clearing');
+        const rect = cube.getBoundingClientRect();
+        burstParticles(rect.left+rect.width/2, rect.top+rect.height/2, color, 6);
+      }
+    });
+
+    if(totalLines>=2) boardOuter.classList.add('shake');
+    sfxClear(totalLines);
+    vibrate(totalLines>=2 ? [25,30,25,30,40] : [30,20,30]);
+    if(combo>=2){ sfxCombo(combo); floatPop('KOMBO x'+combo, true); }
+    else { floatPop('+'+ (placePts+lineScore)); }
+
+    setTimeout(()=>{
+      rows.forEach(r2=>{ for(let cc=0;cc<SIZE;cc++) board[r2][cc]=null; });
+      cols.forEach(c2=>{ for(let rr=0;rr<SIZE;rr++) board[rr][c2]=null; });
+      renderBoard(false);
+      boardOuter.classList.remove('shake');
+      updateDangerState();
+      if(isBoardEmpty(board)){
+        newScore += 300;
+        sfxPerfect();
+        vibrate([40,30,40,30,60]);
+        floatPop('MÜKƏMMƏL TƏMİZLİK! +300', true);
+      }
+      afterMoveResolve(newScore);
+    }, 380);
+  } else {
+    if(combo>0){ combo=0; updateComboMeter(true); }
+    floatPop('+'+placePts);
+    vibrate(12);
+    afterMoveResolve(newScore);
+  }
+}
+
+function afterMoveResolve(newScore){
+  setScore(newScore);
+  saveBest();
+  const newLevel = computeLevel(score);
+  if(newLevel > currentLevel){
+    currentLevel = newLevel;
+    levelBadge.textContent = 'SƏV. '+currentLevel;
+    sfxLevel();
+    vibrate([20,20,20,20,40]);
+    setTimeout(()=>floatPop('SƏVİYYƏ '+currentLevel+'!', true), 120);
+  }
+  if(tray.every(p=>p===null)){
+    generateBatch();
+  }
+  if(!hasAnyValidMove(board, tray)){
+    setTimeout(triggerGameOver, 420);
+  }
+}
+
+/* ============ GAME OVER / START ============ */
+function triggerGameOver(){
+  gameActive = false;
+  activeBooster = null;
+  sfxOver();
+  vibrate([50,40,50]);
+  statsGames += 1;
+  statsTotalScore += score;
+  statsBestCombo = Math.max(statsBestCombo, maxComboThisGame);
+  saveStats();
+  document.getElementById('finalScore').textContent = score;
+  document.getElementById('finalBest').textContent = best;
+  document.getElementById('finalLines').textContent = linesClearedThisGame;
+  document.getElementById('finalCombo').textContent = maxComboThisGame;
+  document.getElementById('newBestTag').classList.toggle('hidden', score <= bestAtStart);
+  overOverlay.classList.remove('hidden');
+}
+
+function startGame(){
+  board = createEmptyBoard();
+  tray = [null,null,null];
+  bestAtStart = best;
+  score = 0; combo = 0;
+  hammerCount = BOOSTER_START; bombCount = BOOSTER_START; shuffleCount = BOOSTER_START; hintCount = 2;
+  activeBooster = null;
+  currentLevel = 1;
+  linesClearedThisGame = 0; maxComboThisGame = 0;
+  scoreValEl.textContent='0';
+  comboFillEl.style.width='0%';
+  levelBadge.textContent = 'SƏV. 1';
+  boardOuter.classList.remove('danger','targeting','shake');
+  updateBoosterUI();
+  renderBoard(false);
+  generateBatch();
+  gameActive = true;
+  startOverlay.classList.add('hidden');
+  overOverlay.classList.add('hidden');
+}
+
+/* ============ DRAG & DROP ============ */
+let drag = null;
+
+function boardRect(){ return boardEl.getBoundingClientRect(); }
+
+function clearPreview(){
+  boardEl.querySelectorAll('.preview-ok,.preview-bad').forEach(el=>{
+    el.classList.remove('preview-ok','preview-bad');
+  });
+}
+
+function computeCellSize(){
+  const rect = boardRect();
+  return (rect.width - 3*(SIZE-1))/SIZE;
+}
+
+function onPointerDown(e){
+  if(!gameActive) return;
+  const pieceWrap = e.target.closest('.tray-piece');
+  if(!pieceWrap) return;
+  const slotIndex = parseInt(pieceWrap.dataset.slot,10);
+  const piece = tray[slotIndex];
+  if(!piece) return;
+  if(activeBooster){ activeBooster = null; updateBoosterUI(); }
+
+  e.preventDefault();
+  cellPx = computeCellSize();
+  const rows = Math.max(...piece.shape.map(p=>p[0]))+1;
+  const cols = Math.max(...piece.shape.map(p=>p[1]))+1;
+
+  const ghost = document.createElement('div');
+  ghost.className='drag-ghost';
+  ghost.style.gridTemplateColumns = `repeat(${cols}, ${cellPx}px)`;
+  ghost.style.gridTemplateRows = `repeat(${rows}, ${cellPx}px)`;
+  for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+      const has = piece.shape.some(([pr,pc])=>pr===r&&pc===c);
+      const d = document.createElement('div');
+      if(has){
+        d.className='cube';
+        d.style.position='relative'; d.style.inset='1px';
+        d.style.setProperty('--c-base', piece.color.base);
+        d.style.setProperty('--c-light', piece.color.light);
+        d.style.setProperty('--c-dark', piece.color.dark);
+      }
+      ghost.appendChild(d);
+    }
+  }
+  document.body.appendChild(ghost);
+
+  const isTouch = e.pointerType === 'touch';
+  const raise = isTouch ? 90 : 0;
+
+  drag = {slotIndex, piece, ghost, rows, cols, raise, lastValid:false, lastR:-1, lastC:-1};
+
+  pieceWrap.classList.add('dragging-source');
+  updateGhostPosition(e.clientX, e.clientY);
+
+  window.addEventListener('pointermove', onPointerMove, {passive:false});
+  window.addEventListener('pointerup', onPointerUp, {passive:false});
+}
+
+function updateGhostPosition(clientX, clientY){
+  if(!drag) return;
+  const w = drag.cols*cellPx, h = drag.rows*cellPx;
+  const x = clientX - w/2;
+  const y = clientY - h/2 - drag.raise;
+  drag.ghost.style.left = x+'px';
+  drag.ghost.style.top = y+'px';
+
+  const rect = boardRect();
+  const localX = (clientX) - rect.left - w/2;
+  const localY = (clientY - drag.raise) - rect.top - h/2;
+  const c0 = Math.round(localX / cellPx);
+  const r0 = Math.round(localY / cellPx);
+
+  clearPreview();
+  let valid = drag.piece.shape.length>0;
+  for(const [dr,dc] of drag.piece.shape){
+    const rr=r0+dr, cc=c0+dc;
+    if(rr<0||rr>=SIZE||cc<0||cc>=SIZE || board[rr][cc]){ valid=false; }
+  }
+  for(const [dr,dc] of drag.piece.shape){
+    const rr=r0+dr, cc=c0+dc;
+    if(rr>=0&&rr<SIZE&&cc>=0&&cc<SIZE){
+      cellEl(rr,cc).classList.add(valid?'preview-ok':'preview-bad');
+    }
+  }
+  drag.lastValid = valid;
+  drag.lastR = r0;
+  drag.lastC = c0;
+}
+
+function onPointerMove(e){
+  if(!drag) return;
+  e.preventDefault();
+  updateGhostPosition(e.clientX, e.clientY);
+}
+
+function onPointerUp(e){
+  if(!drag) return;
+  e.preventDefault();
+  window.removeEventListener('pointermove', onPointerMove);
+  window.removeEventListener('pointerup', onPointerUp);
+
+  clearPreview();
+  drag.ghost.remove();
+  const sourceEl = trayEl.querySelector(`.tray-piece[data-slot="${drag.slotIndex}"]`);
+  if(sourceEl) sourceEl.classList.remove('dragging-source');
+
+  if(drag.lastValid){
+    commitPlacement(drag.slotIndex, drag.lastR, drag.lastC);
+  } else {
+    sfxInvalid();
+    vibrate(15);
+  }
+  drag = null;
+}
+
+trayEl.addEventListener('pointerdown', onPointerDown);
+
+/* ============ BUTTONS ============ */
+document.getElementById('startBtn').addEventListener('click', ()=>{ ac(); startGame(); });
+document.getElementById('restartBtn2').addEventListener('click', ()=>{ ac(); startGame(); });
+document.getElementById('restartBtn').addEventListener('click', ()=>{
+  if(gameActive){ startGame(); }
+});
+soundBtn.addEventListener('click', ()=>{
+  soundOn = !soundOn;
+  soundBtn.textContent = soundOn ? '🔊' : '🔇';
+  document.getElementById('soundToggle').checked = soundOn;
+  saveSettings();
+});
+
+/* ============ MENU / SETTINGS ============ */
+function openMenu(){
+  document.getElementById('statGames').textContent = statsGames;
+  document.getElementById('statTotalScore').textContent = statsTotalScore;
+  document.getElementById('statBestCombo').textContent = statsBestCombo;
+  menuOverlay.classList.remove('hidden');
+}
+menuBtn.addEventListener('click', openMenu);
+document.getElementById('closeMenuBtn').addEventListener('click', ()=>{
+  menuOverlay.classList.add('hidden');
+});
+document.getElementById('soundToggle').addEventListener('change', (e)=>{
+  soundOn = e.target.checked;
+  soundBtn.textContent = soundOn ? '🔊' : '🔇';
+  saveSettings();
+});
+document.getElementById('vibToggle').addEventListener('change', (e)=>{
+  vibrationOn = e.target.checked;
+  saveSettings();
+});
+const resetBtn = document.getElementById('resetProgressBtn');
+let resetArmed = false, resetTimer = null;
+resetBtn.addEventListener('click', ()=>{
+  if(!resetArmed){
+    resetArmed = true;
+    resetBtn.textContent = 'ƏMİNSİNİZ? TƏSDİQLƏ';
+    resetBtn.classList.add('confirming');
+    resetTimer = setTimeout(()=>{
+      resetArmed = false;
+      resetBtn.textContent = 'İRƏLİLƏYİŞİ SIFIRLA';
+      resetBtn.classList.remove('confirming');
+    }, 3000);
+    return;
+  }
+  clearTimeout(resetTimer);
+  resetArmed = false;
+  resetBtn.textContent = 'İRƏLİLƏYİŞİ SIFIRLA';
+  resetBtn.classList.remove('confirming');
+  best = 0; statsGames = 0; statsTotalScore = 0; statsBestCombo = 0;
+  bestValEl.textContent = '0';
+  saveBest(); saveStats();
+  document.getElementById('statGames').textContent = '0';
+  document.getElementById('statTotalScore').textContent = '0';
+  document.getElementById('statBestCombo').textContent = '0';
+});
+
+/* ============ INIT ============ */
+buildBoardCells();
+loadBest();
+loadSettings();
+loadStats();
+updateBoosterUI();
+window.addEventListener('resize', ()=>{ cellPx = computeCellSize(); });
+
+})();
+</script>
+</body>
+</html>
